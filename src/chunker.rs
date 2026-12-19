@@ -12,11 +12,7 @@ pub struct TurnPair {
 
 impl TurnPair {
     pub fn format_turn(&self) -> String {
-        format!(
-            "User:\n{}\n\nAssistant:\n{}",
-            self.user.trim(),
-            self.assistant.trim()
-        )
+        format!("{}\n\n{}", self.user.trim(), self.assistant.trim())
     }
 }
 
@@ -289,6 +285,8 @@ mod tests {
         assert_eq!(chunks[0].start_line, 10);
         assert_eq!(chunks[0].end_line, 28);
         assert_eq!(chunks[0].source_kind, SourceKind::Codex);
+        assert!(!chunks[0].text.contains("User:"));
+        assert!(!chunks[0].text.contains("Assistant:"));
     }
 
     #[test]
