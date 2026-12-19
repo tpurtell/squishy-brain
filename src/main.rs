@@ -62,9 +62,11 @@ fn print_summary(cli: &Cli, s: &RunSummary) {
         s.code_scan.files_skipped_binary
     );
     println!(
-        "  chunks emitted={} dropped_short={} deduped={} seen={} evictions(stream={} finalize={})",
+        "  chunks emitted={} dropped_short={} dropped_repetitive={} boilerplate_lines_stripped={} deduped={} seen={} evictions(stream={} finalize={})",
         s.code_scan.chunks_emitted,
         s.code_scan.chunks_dropped_short,
+        s.code_scan.chunks_dropped_repetitive,
+        s.code_scan.boilerplate_lines_stripped,
         s.code_pool.duplicates_skipped,
         s.code_pool.seen_chunks,
         s.code_pool.evictions_streaming,
@@ -81,10 +83,11 @@ fn print_summary(cli: &Cli, s: &RunSummary) {
         s.session_scan.peerswarm_dbs
     );
     println!(
-        "  turns_extracted={} chunks_emitted={} dropped_short={} deduped={} seen={} evictions(stream={} finalize={})",
+        "  turns_extracted={} chunks_emitted={} dropped_short={} dropped_repetitive={} deduped={} seen={} evictions(stream={} finalize={})",
         s.session_scan.turns_extracted,
         s.session_scan.chunks_emitted,
         s.session_scan.chunks_dropped_short,
+        s.session_scan.chunks_dropped_repetitive,
         s.convo_pool.duplicates_skipped,
         s.convo_pool.seen_chunks,
         s.convo_pool.evictions_streaming,

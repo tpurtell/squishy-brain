@@ -59,8 +59,10 @@ pub struct CodeScanStats {
     pub files_skipped_size: usize,
     pub files_skipped_binary: usize,
     pub files_cut_long_lines: usize,
+    pub boilerplate_lines_stripped: usize,
     pub chunks_emitted: usize,
     pub chunks_dropped_short: usize,
+    pub chunks_dropped_repetitive: usize,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -72,6 +74,7 @@ pub struct SessionScanStats {
     pub turns_extracted: usize,
     pub chunks_emitted: usize,
     pub chunks_dropped_short: usize,
+    pub chunks_dropped_repetitive: usize,
     pub chunks_by_kind: BTreeMap<SourceKind, usize>,
 }
 

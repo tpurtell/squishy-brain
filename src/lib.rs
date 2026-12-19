@@ -3,6 +3,7 @@ pub mod cli;
 pub mod code_scanner;
 pub mod discovery;
 pub mod embedder;
+pub mod filter;
 pub mod peerswarm;
 pub mod pool;
 pub mod sessions;
@@ -12,9 +13,10 @@ pub mod writer;
 
 use anyhow::Result;
 use cli::Cli;
-use code_scanner::{collect_code_files, scan_single_code_file};
+use code_scanner::{CodeScanOptions, collect_code_files, scan_single_code_file};
 use discovery::discover_all;
 use embedder::{Embedder, Model2VecEmbedder};
+use filter::{DEFAULT_MIN_BLOCK_BYTES, RepeatedBlockStripper, is_repetitive_junk};
 use peerswarm::extract_peerswarm_db;
 use pool::{DiversityPool, compute_shared_targets};
 use sessions::{extract_agy_file, extract_claude_file, extract_codex_file};
@@ -195,6 +197,17 @@ pub fn run_with_backends(
 
     if !code_files.is_empty() {
         let deduper = ShardedDeduper::new();
+        let block_stripper = (cli.dedup_block_lines > 0)
+            .then(|| RepeatedBlockStripper::new(cli.dedup_block_lines, DEFAULT_MIN_BLOCK_BYTES));
+        let scan_opts = CodeScanOptions {
+            max_file_bytes: cli.max_file_bytes,
+            max_json_bytes: cli.max_json_bytes,
+            max_line_len: cli.max_line_len,
+            max_chunk_tokens: cli.max_chunk_tokens,
+            min_chunk_tokens: cli.min_chunk_tokens,
+            min_novel_ratio: cli.min_novel_ratio,
+            min_unique_line_ratio: cli.min_unique_line_ratio,
+        };
         let next_idx = AtomicUsize::new(0);
         let worker_count = num_workers.min(code_files.len());
         let (tx, rx) = sync_channel::<(CodeScanStats, usize, Vec<(Chunk, Vec<f32>)>)>(channel_cap);
@@ -205,6 +218,7 @@ pub fn run_with_backends(
                 let tx_w = tx.clone();
                 let files_ref = &code_files;
                 let dedup_ref = &deduper;
+                let stripper_ref = block_stripper.as_ref();
                 let next_ref = &next_idx;
                 let embed_ns_ref = &embed_cpu_ns;
                 let embedded_ref = &embedded_total;
@@ -223,21 +237,18 @@ pub fn run_with_backends(
                         let mut local_embed_ns = 0u64;
 
                         for path in &files_ref[start..end] {
-                            let res = scan_single_code_file(
-                                path,
-                                counter,
-                                cli.max_file_bytes,
-                                cli.max_line_len,
-                                cli.max_chunk_tokens,
-                                cli.min_chunk_tokens,
-                            );
+                            let res = scan_single_code_file(path, counter, scan_opts, stripper_ref);
                             batch_stats.files_walked += res.stats.files_walked;
                             batch_stats.files_accepted += res.stats.files_accepted;
                             batch_stats.files_skipped_size += res.stats.files_skipped_size;
                             batch_stats.files_skipped_binary += res.stats.files_skipped_binary;
                             batch_stats.files_cut_long_lines += res.stats.files_cut_long_lines;
+                            batch_stats.boilerplate_lines_stripped +=
+                                res.stats.boilerplate_lines_stripped;
                             batch_stats.chunks_emitted += res.stats.chunks_emitted;
                             batch_stats.chunks_dropped_short += res.stats.chunks_dropped_short;
+                            batch_stats.chunks_dropped_repetitive +=
+                                res.stats.chunks_dropped_repetitive;
 
                             for chunk in res.chunks {
                                 if dedup_ref.insert_if_novel(&chunk.text) {
@@ -272,8 +283,10 @@ pub fn run_with_backends(
                 code_scan.files_skipped_size += stats.files_skipped_size;
                 code_scan.files_skipped_binary += stats.files_skipped_binary;
                 code_scan.files_cut_long_lines += stats.files_cut_long_lines;
+                code_scan.boilerplate_lines_stripped += stats.boilerplate_lines_stripped;
                 code_scan.chunks_emitted += stats.chunks_emitted;
                 code_scan.chunks_dropped_short += stats.chunks_dropped_short;
+                code_scan.chunks_dropped_repetitive += stats.chunks_dropped_repetitive;
                 code_pool.record_duplicates_skipped(dups);
 
                 if !items.is_empty() {
@@ -352,7 +365,8 @@ pub fn run_with_backends(
         let deduper = ShardedDeduper::new();
         let next_job = AtomicUsize::new(0);
         let worker_count = num_workers.min(total_sources);
-        let (tx, rx) = sync_channel::<(usize, usize, usize, Vec<(Chunk, Vec<f32>)>)>(channel_cap);
+        let (tx, rx) =
+            sync_channel::<(usize, usize, usize, usize, Vec<(Chunk, Vec<f32>)>)>(channel_cap);
         let mut convo_mixer = StreamMixer::new(STREAM_MIX_WINDOW, cli.seed ^ 0xC040_0002);
 
         std::thread::scope(|s| {
@@ -363,16 +377,23 @@ pub fn run_with_backends(
                 let next_job_ref = &next_job;
                 let embed_ns_ref = &embed_cpu_ns;
                 let embedded_ref = &embedded_total;
+                let min_novel = cli.min_novel_ratio;
+                let min_uniq_line = cli.min_unique_line_ratio;
                 s.spawn(move || {
                     let process_result = |res: sessions::SessionFileResult| -> bool {
                         let mut turns_rem = res.turns_extracted;
                         let mut dropped_rem = res.chunks_dropped_short;
+                        let mut rep_batch = 0usize;
                         let mut dups_batch = 0usize;
                         let mut embedded_batch: Vec<(Chunk, Vec<f32>)> =
                             Vec::with_capacity(CONVO_SEND_BATCH);
                         let mut local_embed_ns = 0u64;
 
                         for chunk in res.chunks {
+                            if is_repetitive_junk(&chunk.text, min_novel, min_uniq_line) {
+                                rep_batch += 1;
+                                continue;
+                            }
                             if dedup_ref.insert_if_novel(&chunk.text) {
                                 let te = Instant::now();
                                 let vec = embedder.embed_one(&chunk.text);
@@ -388,8 +409,9 @@ pub fn run_with_backends(
                                     );
                                     let t = std::mem::take(&mut turns_rem);
                                     let d = std::mem::take(&mut dropped_rem);
+                                    let rep = std::mem::take(&mut rep_batch);
                                     let dups = std::mem::take(&mut dups_batch);
-                                    if tx_w.send((t, d, dups, batch)).is_err() {
+                                    if tx_w.send((t, d, rep, dups, batch)).is_err() {
                                         return false;
                                     }
                                 }
@@ -404,11 +426,18 @@ pub fn run_with_backends(
                         }
                         if turns_rem > 0
                             || dropped_rem > 0
+                            || rep_batch > 0
                             || dups_batch > 0
                             || !embedded_batch.is_empty()
                         {
-                            tx_w.send((turns_rem, dropped_rem, dups_batch, embedded_batch))
-                                .is_ok()
+                            tx_w.send((
+                                turns_rem,
+                                dropped_rem,
+                                rep_batch,
+                                dups_batch,
+                                embedded_batch,
+                            ))
+                            .is_ok()
                         } else {
                             true
                         }
@@ -454,9 +483,10 @@ pub fn run_with_backends(
             }
             drop(tx);
 
-            for (turns, dropped, dups, items) in rx {
+            for (turns, dropped, dropped_rep, dups, items) in rx {
                 session_scan.turns_extracted += turns;
                 session_scan.chunks_dropped_short += dropped;
+                session_scan.chunks_dropped_repetitive += dropped_rep;
                 session_scan.chunks_emitted += items.len() + dups;
                 convo_pool.record_duplicates_skipped(dups);
 
@@ -546,6 +576,10 @@ mod tests {
             min_chunk_tokens: 20,
             max_line_len: 500,
             max_file_bytes: 1_000_000,
+            max_json_bytes: 16 * 1024,
+            dedup_block_lines: 4,
+            min_novel_ratio: 0.12,
+            min_unique_line_ratio: 0.35,
             model: "synthetic".to_string(),
             embed_max_length: 512,
             tokenizer: None,
@@ -605,11 +639,23 @@ mod tests {
         let repo = root.join("demo_repo");
         fs::create_dir_all(repo.join(".git/worktrees/feat")).unwrap();
         fs::create_dir_all(repo.join("src")).unwrap();
-        for idx in 0..8 {
+        let topics = [
+            "quantize_trellis",
+            "schedule_prefill",
+            "compact_kv_cache",
+            "stream_reservoir",
+            "collapse_worktree",
+            "tokenize_batch",
+            "verify_invariant",
+            "balance_shards",
+        ];
+        for (idx, topic) in topics.iter().enumerate() {
             let mut body = String::new();
             for line in 0..24 {
                 body.push_str(&format!(
-                    "pub fn kernel_variant_{idx}_step_{line}(x: f32) -> f32 {{ x * {idx}.5 + {line}.0 }}\n"
+                    "pub fn {topic}_stage_{line}(lhs_{line}: f64, rhs_{line}: f64) -> f64 {{ lhs_{line}.mul_add({}.5, rhs_{line} - {}.125) }}\n",
+                    idx * 13 + line,
+                    line * 5 + idx
                 ));
             }
             fs::write(repo.join(format!("src/mod_{idx}.rs")), body).unwrap();

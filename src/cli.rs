@@ -40,6 +40,26 @@ pub struct Cli {
     #[arg(long, default_value_t = 2 * 1024 * 1024)]
     pub max_file_bytes: u64,
 
+    /// Maximum size in bytes for `.json` / `.jsonc` files (keeps project configs while skipping
+    /// large generated benchmark/fixture dumps; `0` falls back to `--max-file-bytes`).
+    #[arg(long, default_value_t = 16 * 1024)]
+    pub max_json_bytes: u64,
+
+    /// Sliding window size (lines) for byte-exact cross-file/intra-file boilerplate stripping
+    /// (e.g. pasted license headers); keeps the first copy and strips repeats (`0` disables).
+    #[arg(long, default_value_t = 4)]
+    pub dedup_block_lines: usize,
+
+    /// Minimum LZ77 novelty ratio (`0.0..=1.0`) required to keep a chunk; rejects ultra-repetitive
+    /// hex/zero/table/fixture dumps (`0.0` disables).
+    #[arg(long, default_value_t = 0.12)]
+    pub min_novel_ratio: f32,
+
+    /// Minimum unique non-empty line ratio (`0.0..=1.0`, applied to chunks with >= 12 non-empty
+    /// lines); rejects repetitive table/log/fixture chunks (`0.0` disables).
+    #[arg(long, default_value_t = 0.35)]
+    pub min_unique_line_ratio: f32,
+
     /// Model2Vec HuggingFace repo ID or local model directory.
     #[arg(long, default_value = "minishlab/potion-retrieval-32M")]
     pub model: String,

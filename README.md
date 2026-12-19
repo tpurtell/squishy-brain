@@ -126,6 +126,10 @@ Pass either a HuggingFace repo ID (downloads `tokenizer.json` automatically via 
 | `--min-chunk-tokens <N>` | `64` | Drop trivial chunks below this token count |
 | `--max-line-len <N>` | `2000` | Skip code files with any line exceeding this char count |
 | `--max-file-bytes <N>` | `2097152` | Skip code files larger than this size (2 MiB) |
+| `--max-json-bytes <N>` | `16384` | Cap `.json`/`.jsonc` files (keeps configs, skips large fixture/benchmark dumps) |
+| `--dedup-block-lines <N>` | `4` | Strip byte-exact repeated multi-line blocks (`>=160` non-WS bytes, e.g. pasted license headers; `0` disables) |
+| `--min-novel-ratio <F>` | `0.12` | Minimum fast LZ77 novelty ratio (`0.0` disables; rejects hex/zero/table junk) |
+| `--min-unique-line-ratio <F>` | `0.35` | Minimum unique non-empty line ratio for `>=12`-line chunks (`0.0` disables) |
 | `--model <REPO_OR_DIR>` | `minishlab/potion-retrieval-32M` | Model2Vec HF repo ID or local directory |
 | `--embed-max-length <N>` | `4096` | Max tokens embedded per chunk (`0` = unlimited) |
 | `--tokenizer <SPEC>` | *(none: `chars/4`)* | Optional HF repo ID or local `tokenizer.json` path |

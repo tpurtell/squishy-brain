@@ -1,4 +1,5 @@
 use crate::chunker::chunk_code_text;
+use crate::filter::{RepeatedBlockStripper, is_repetitive_junk};
 use crate::tokenizer::TokenCounter;
 use crate::types::{Chunk, CodeScanStats};
 use ignore::{WalkBuilder, WalkState};
@@ -20,6 +21,10 @@ const SKIP_DIRS: &[&str] = &[
     ".venv",
     "venv",
     "vendor",
+    "fixtures",
+    "testdata",
+    "snapshots",
+    "__snapshots__",
     "peerswarm.state",
     ".next",
     ".nuxt",
@@ -313,14 +318,25 @@ pub struct FileScanResult {
     pub stats: CodeScanStats,
 }
 
-/// Read, validate, long-line check, and chunk a single code file.
+/// Tunable filter limits for scanning and chunking code files.
+#[derive(Debug, Clone, Copy)]
+pub struct CodeScanOptions {
+    pub max_file_bytes: u64,
+    pub max_json_bytes: u64,
+    pub max_line_len: usize,
+    pub max_chunk_tokens: usize,
+    pub min_chunk_tokens: usize,
+    pub min_novel_ratio: f32,
+    pub min_unique_line_ratio: f32,
+}
+
+/// Read, validate, long-line check, strip byte-exact repeated boilerplate blocks,
+/// chunk, and filter repetitive junk from a single code file.
 pub fn scan_single_code_file(
     path: &Path,
     counter: &dyn TokenCounter,
-    max_file_bytes: u64,
-    max_line_len: usize,
-    max_chunk_tokens: usize,
-    min_chunk_tokens: usize,
+    opts: CodeScanOptions,
+    block_stripper: Option<&RepeatedBlockStripper>,
 ) -> FileScanResult {
     let mut stats = CodeScanStats {
         files_walked: 1,
@@ -333,7 +349,16 @@ pub fn scan_single_code_file(
             stats,
         };
     };
-    if meta.len() == 0 || meta.len() > max_file_bytes {
+    let is_json = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("json") || e.eq_ignore_ascii_case("jsonc"));
+    let size_cap = if is_json && opts.max_json_bytes > 0 {
+        opts.max_file_bytes.min(opts.max_json_bytes)
+    } else {
+        opts.max_file_bytes
+    };
+    if meta.len() == 0 || meta.len() > size_cap {
         stats.files_skipped_size = 1;
         return FileScanResult {
             chunks: Vec::new(),
@@ -366,7 +391,7 @@ pub fn scan_single_code_file(
     };
 
     // Ultra-long line cut: reject the entire file if ANY line exceeds `max_line_len` chars.
-    if has_ultra_long_line(text, max_line_len) {
+    if has_ultra_long_line(text, opts.max_line_len) {
         stats.files_cut_long_lines = 1;
         return FileScanResult {
             chunks: Vec::new(),
@@ -376,15 +401,46 @@ pub fn scan_single_code_file(
 
     stats.files_accepted = 1;
     let source_path = path.to_string_lossy();
-    let (chunks, dropped_short) = chunk_code_text(
-        text,
+
+    let (cleaned_opt, orig_lines_opt) = match block_stripper.and_then(|s| s.strip_text(text)) {
+        Some((cleaned, orig_lines, stripped)) => {
+            stats.boilerplate_lines_stripped = stripped;
+            (Some(cleaned), Some(orig_lines))
+        }
+        None => (None, None),
+    };
+    let effective_text: &str = cleaned_opt.as_deref().unwrap_or(text);
+
+    let (raw_chunks, dropped_short) = chunk_code_text(
+        effective_text,
         &source_path,
         counter,
-        max_chunk_tokens,
-        min_chunk_tokens,
+        opts.max_chunk_tokens,
+        opts.min_chunk_tokens,
     );
+
+    let mut chunks = Vec::with_capacity(raw_chunks.len());
+    let mut dropped_repetitive = 0usize;
+
+    for mut ch in raw_chunks {
+        if let Some(ref orig_lines) = orig_lines_opt
+            && !orig_lines.is_empty()
+        {
+            let s_idx = ch.start_line.saturating_sub(1).min(orig_lines.len() - 1);
+            let e_idx = ch.end_line.saturating_sub(1).min(orig_lines.len() - 1);
+            ch.start_line = orig_lines[s_idx];
+            ch.end_line = orig_lines[e_idx];
+        }
+        if is_repetitive_junk(&ch.text, opts.min_novel_ratio, opts.min_unique_line_ratio) {
+            dropped_repetitive += 1;
+        } else {
+            chunks.push(ch);
+        }
+    }
+
     stats.chunks_emitted = chunks.len();
     stats.chunks_dropped_short = dropped_short;
+    stats.chunks_dropped_repetitive = dropped_repetitive;
 
     FileScanResult { chunks, stats }
 }
@@ -432,9 +488,25 @@ mod tests {
         let minified = tmp.path().join("bundle.js");
         let lockfile = tmp.path().join("Cargo.lock");
 
+        let ops = [
+            "normalize_vector",
+            "quantize_block",
+            "pack_trellis",
+            "compute_scale",
+            "reduce_warp_max",
+            "dispatch_kernel",
+            "verify_checksum",
+            "merge_intervals",
+            "estimate_budget",
+            "prune_duplicate",
+        ];
         let mut good_src = String::new();
         for i in 0..40 {
-            good_src.push_str(&format!("pub fn helper_{i}(x: i32) -> i32 {{ x + {i} }}\n"));
+            let op = ops[i % ops.len()];
+            good_src.push_str(&format!(
+                "pub fn {op}_{i}(acc_{i}: f64, gain_{i}: f64) -> f64 {{ (acc_{i} * gain_{i}) + {}.25 }}\n",
+                i * 7 + 3
+            ));
         }
         fs::write(&good, &good_src).unwrap();
         fs::write(
@@ -455,14 +527,34 @@ mod tests {
         assert_eq!(files.len(), 4); // kernel.rs, architecture.adoc, notes.org, bundle.js
 
         let counter = FastCharsCounter;
-        let res_good = scan_single_code_file(&good, &counter, 1_000_000, 2000, 4096, 32);
+        let opts = CodeScanOptions {
+            max_file_bytes: 1_000_000,
+            max_json_bytes: 16 * 1024,
+            max_line_len: 2000,
+            max_chunk_tokens: 4096,
+            min_chunk_tokens: 32,
+            min_novel_ratio: 0.12,
+            min_unique_line_ratio: 0.35,
+        };
+        let res_good = scan_single_code_file(&good, &counter, opts, None);
         assert_eq!(res_good.stats.files_accepted, 1);
         assert_eq!(res_good.chunks.len(), 1);
         assert_eq!(res_good.chunks[0].start_line, 1);
         assert_eq!(res_good.chunks[0].end_line, 40);
 
-        let res_min = scan_single_code_file(&minified, &counter, 1_000_000, 2000, 4096, 32);
+        let res_min = scan_single_code_file(&minified, &counter, opts, None);
         assert_eq!(res_min.stats.files_cut_long_lines, 1);
         assert!(res_min.chunks.is_empty());
+
+        // Large JSON dump (> max_json_bytes) is skipped while small JSON config passes.
+        let big_json = tmp.path().join("bench_dump.json");
+        fs::write(
+            &big_json,
+            "{\n".to_string() + &"  \"k\": 1,\n".repeat(2000) + "}\n",
+        )
+        .unwrap();
+        let res_big_json = scan_single_code_file(&big_json, &counter, opts, None);
+        assert_eq!(res_big_json.stats.files_skipped_size, 1);
+        assert!(res_big_json.chunks.is_empty());
     }
 }
