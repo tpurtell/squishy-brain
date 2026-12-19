@@ -136,6 +136,7 @@ Pass either a HuggingFace repo ID (downloads `tokenizer.json` automatically via 
 | `--source-dir <PATH>` | *(auto)* | Extra/explicit code repository root (repeatable) |
 | `--no-auto-discover` | `false` | Disable default home-directory discovery |
 | `--threads <N>` | *(all CPUs)* | Override worker thread count |
+| `--seed <U64>` | `5983657022473361665` | Deterministic seed for path-randomized streaming insertion order |
 
 ---
 

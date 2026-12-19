@@ -1,6 +1,9 @@
 use clap::Parser;
 use std::path::PathBuf;
 
+/// Default deterministic seed for path-randomized streaming insertion order.
+pub const DEFAULT_SHUFFLE_SEED: u64 = 0x5351_5549_5348_5901;
+
 /// Constant-memory streaming diversity sampler for personal LLM calibration sets.
 #[derive(Debug, Clone, Parser)]
 #[command(
@@ -81,6 +84,11 @@ pub struct Cli {
     /// Override Rayon worker thread count (defaults to available logical CPUs).
     #[arg(long)]
     pub threads: Option<usize>,
+
+    /// Deterministic seed used to randomize file/session insertion order by path
+    /// (prevents repo/directory or file-size arrival bias during streaming eviction).
+    #[arg(long, default_value_t = DEFAULT_SHUFFLE_SEED)]
+    pub seed: u64,
 }
 
 impl Cli {

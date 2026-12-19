@@ -20,7 +20,7 @@ use pool::{DiversityPool, compute_shared_targets};
 use sessions::{extract_agy_file, extract_claude_file, extract_codex_file};
 use std::collections::HashSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::sync_channel;
@@ -30,6 +30,82 @@ use types::{
     Chunk, CodeScanStats, RunSummary, SessionScanStats, SourceKind, TimingStats, hash_chunk_text,
 };
 use writer::{peak_rss_bytes, write_chunks_jsonl};
+
+/// Bounded constant-memory mixing window (`O(1)`, < 2 MiB) used before `DiversityPool::insert`
+/// so bursts from a single large file or parallel worker never flood the reservoir consecutively.
+const STREAM_MIX_WINDOW: usize = 256;
+
+/// Session logs at or above this byte size start immediately on initial worker slots so large
+/// logs finish in parallel without creating a straggler tail, while emitting small
+/// interleaved batches into the mixed stream.
+const HUGE_SESSION_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Maximum embedded chunks sent per channel message in the conversation/mail stage so large logs
+/// and SQLite databases stream smoothly interleaved with smaller files.
+const CONVO_SEND_BATCH: usize = 16;
+
+#[inline]
+fn splitmix64(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut z = x;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+/// Deterministic pseudorandom sort key derived from `(seed, path)` so discovered files and
+/// sessions from different repositories and directories are uniformly interleaved before scanning.
+pub fn path_shuffle_key(seed: u64, path: &Path) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ splitmix64(seed);
+    for &b in path.as_os_str().as_encoded_bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    splitmix64(h)
+}
+
+/// Constant-memory seeded mixing buffer (`<= capacity` items) that breaks up bursts from any
+/// single file or worker thread before inserting into `DiversityPool`.
+struct StreamMixer<T> {
+    buf: Vec<T>,
+    capacity: usize,
+    rng_state: u64,
+}
+
+impl<T> StreamMixer<T> {
+    fn new(capacity: usize, seed: u64) -> Self {
+        let cap = capacity.max(1);
+        Self {
+            buf: Vec::with_capacity(cap),
+            capacity: cap,
+            rng_state: splitmix64(seed),
+        }
+    }
+
+    #[inline]
+    fn next_u64(&mut self) -> u64 {
+        self.rng_state = self.rng_state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        splitmix64(self.rng_state)
+    }
+
+    #[inline]
+    fn push(&mut self, item: T) -> Option<T> {
+        if self.buf.len() < self.capacity {
+            self.buf.push(item);
+            None
+        } else {
+            let slot = (self.next_u64() as usize) % self.buf.len();
+            Some(std::mem::replace(&mut self.buf[slot], item))
+        }
+    }
+
+    fn drain_shuffled(&mut self, mut emit: impl FnMut(T)) {
+        while !self.buf.is_empty() {
+            let slot = (self.next_u64() as usize) % self.buf.len();
+            emit(self.buf.swap_remove(slot));
+        }
+    }
+}
 
 /// Low-contention 64-shard exact-text hash set for pre-embedding deduplication across
 /// parallel scanner threads.
@@ -105,10 +181,13 @@ pub fn run_with_backends(
     let embedded_total = AtomicUsize::new(0);
 
     // Stage 2: Stream code repositories via dedicated scoped worker threads -> per-worker dedupe
-    // + zero-clone `embed_one` -> bounded channel -> consumer `DiversityPool::insert`.
-    // Producers never touch Rayon, so bounded backpressure is provably deadlock-free.
+    // + zero-clone `embed_one` -> bounded channel -> constant-memory StreamMixer -> DiversityPool.
+    // Paths are deterministically shuffled by `(seed, path)` so no single repository or directory
+    // dominates early eviction. Producers never touch Rayon, so bounded backpressure is provably
+    // deadlock-free.
     let t_code = Instant::now();
-    let (code_files, skipped_ext) = collect_code_files(&discovered.source_roots);
+    let (mut code_files, skipped_ext) = collect_code_files(&discovered.source_roots);
+    code_files.sort_unstable_by_key(|p| path_shuffle_key(cli.seed, p));
     let mut code_scan = CodeScanStats {
         files_skipped_ext: skipped_ext,
         ..Default::default()
@@ -119,6 +198,7 @@ pub fn run_with_backends(
         let next_idx = AtomicUsize::new(0);
         let worker_count = num_workers.min(code_files.len());
         let (tx, rx) = sync_channel::<(CodeScanStats, usize, Vec<(Chunk, Vec<f32>)>)>(channel_cap);
+        let mut code_mixer = StreamMixer::new(STREAM_MIX_WINDOW, cli.seed ^ 0xC0DE_0001);
 
         std::thread::scope(|s| {
             for _ in 0..worker_count {
@@ -130,12 +210,13 @@ pub fn run_with_backends(
                 let embedded_ref = &embedded_total;
                 s.spawn(move || {
                     loop {
-                        // Claim small chunks of 16 files per atomic fetch for low overhead.
-                        let start = next_ref.fetch_add(16, Ordering::Relaxed);
+                        // Claim small path-shuffled batches of 4 files so every channel message
+                        // interleaves repositories uniformly with negligible atomic contention.
+                        let start = next_ref.fetch_add(4, Ordering::Relaxed);
                         if start >= files_ref.len() {
                             break;
                         }
-                        let end = (start + 16).min(files_ref.len());
+                        let end = (start + 4).min(files_ref.len());
                         let mut batch_stats = CodeScanStats::default();
                         let mut batch_dups = 0usize;
                         let mut embedded_items: Vec<(Chunk, Vec<f32>)> = Vec::new();
@@ -197,13 +278,20 @@ pub fn run_with_backends(
 
                 if !items.is_empty() {
                     let ti = Instant::now();
-                    for (chunk, vec) in items {
-                        code_pool.insert(chunk, &vec);
+                    for item in items {
+                        if let Some((chunk, vec)) = code_mixer.push(item) {
+                            code_pool.insert(chunk, &vec);
+                        }
                     }
                     timings.pool_insert_only_secs += ti.elapsed().as_secs_f64();
                 }
             }
         });
+        let ti = Instant::now();
+        code_mixer.drain_shuffled(|(chunk, vec)| {
+            code_pool.insert(chunk, &vec);
+        });
+        timings.pool_insert_only_secs += ti.elapsed().as_secs_f64();
     }
     timings.code_scan_and_embed_secs = t_code.elapsed().as_secs_f64();
 
@@ -217,49 +305,71 @@ pub fn run_with_backends(
         ..Default::default()
     };
 
-    // Sort session jobs by file size descending (LPT scheduling) and dispatch via an atomic
-    // counter across scoped OS threads so every worker starts on the largest logs immediately
-    // at t=0, eliminating tail stragglers with zero Rayon deadlock risk.
-    let mut session_jobs: Vec<(u64, SourceKind, &PathBuf)> = Vec::with_capacity(
-        discovered.codex_files.len() + discovered.claude_files.len() + discovered.agy_files.len(),
-    );
-    for p in &discovered.codex_files {
-        let sz = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-        session_jobs.push((sz, SourceKind::Codex, p));
+    // Start the handful of giant logs (>= 64 MiB) immediately on initial worker slots so they
+    // never cause a tail straggler, while shuffling all remaining Codex/Claude/Agy logs and
+    // PeerSwarm DBs uniformly by `(seed, path)` and streaming all outputs in small interleaved
+    // batches through a constant-memory StreamMixer.
+    #[derive(Clone, Copy)]
+    enum ConvoJob<'a> {
+        Session(SourceKind, &'a PathBuf),
+        PeerswarmDb(&'a PathBuf),
     }
-    for p in &discovered.claude_files {
-        let sz = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-        session_jobs.push((sz, SourceKind::Claude, p));
-    }
-    for p in &discovered.agy_files {
-        let sz = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-        session_jobs.push((sz, SourceKind::Agy, p));
-    }
-    session_jobs.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
 
-    let total_sources = session_jobs.len() + discovered.peerswarm_dbs.len();
+    let mut huge_jobs: Vec<(u64, ConvoJob<'_>)> = Vec::new();
+    let mut regular_jobs: Vec<(u64, ConvoJob<'_>)> = Vec::with_capacity(
+        discovered.codex_files.len()
+            + discovered.claude_files.len()
+            + discovered.agy_files.len()
+            + discovered.peerswarm_dbs.len(),
+    );
+    for (kind, files) in [
+        (SourceKind::Codex, &discovered.codex_files),
+        (SourceKind::Claude, &discovered.claude_files),
+        (SourceKind::Agy, &discovered.agy_files),
+    ] {
+        for p in files {
+            let sz = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+            if sz >= HUGE_SESSION_BYTES {
+                huge_jobs.push((sz, ConvoJob::Session(kind, p)));
+            } else {
+                regular_jobs.push((path_shuffle_key(cli.seed, p), ConvoJob::Session(kind, p)));
+            }
+        }
+    }
+    for p in &discovered.peerswarm_dbs {
+        regular_jobs.push((path_shuffle_key(cli.seed, p), ConvoJob::PeerswarmDb(p)));
+    }
+    huge_jobs.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
+    regular_jobs.sort_unstable_by_key(|a| a.0);
+
+    let mut convo_jobs: Vec<ConvoJob<'_>> =
+        Vec::with_capacity(huge_jobs.len() + regular_jobs.len());
+    convo_jobs.extend(huge_jobs.into_iter().map(|(_, j)| j));
+    convo_jobs.extend(regular_jobs.into_iter().map(|(_, j)| j));
+
+    let total_sources = convo_jobs.len();
     if total_sources > 0 {
         let deduper = ShardedDeduper::new();
-        let next_db = AtomicUsize::new(0);
         let next_job = AtomicUsize::new(0);
         let worker_count = num_workers.min(total_sources);
         let (tx, rx) = sync_channel::<(usize, usize, usize, Vec<(Chunk, Vec<f32>)>)>(channel_cap);
+        let mut convo_mixer = StreamMixer::new(STREAM_MIX_WINDOW, cli.seed ^ 0xC040_0002);
 
         std::thread::scope(|s| {
             for _ in 0..worker_count {
                 let tx_w = tx.clone();
-                let dbs_ref = &discovered.peerswarm_dbs;
-                let jobs_ref = &session_jobs;
+                let jobs_ref = &convo_jobs;
                 let dedup_ref = &deduper;
-                let next_db_ref = &next_db;
                 let next_job_ref = &next_job;
                 let embed_ns_ref = &embed_cpu_ns;
                 let embedded_ref = &embedded_total;
                 s.spawn(move || {
                     let process_result = |res: sessions::SessionFileResult| -> bool {
-                        let mut dups = 0usize;
-                        let mut embedded_items: Vec<(Chunk, Vec<f32>)> =
-                            Vec::with_capacity(res.chunks.len());
+                        let mut turns_rem = res.turns_extracted;
+                        let mut dropped_rem = res.chunks_dropped_short;
+                        let mut dups_batch = 0usize;
+                        let mut embedded_batch: Vec<(Chunk, Vec<f32>)> =
+                            Vec::with_capacity(CONVO_SEND_BATCH);
                         let mut local_embed_ns = 0u64;
 
                         for chunk in res.chunks {
@@ -267,69 +377,74 @@ pub fn run_with_backends(
                                 let te = Instant::now();
                                 let vec = embedder.embed_one(&chunk.text);
                                 local_embed_ns += te.elapsed().as_nanos() as u64;
-                                embedded_items.push((chunk, vec));
+                                embedded_batch.push((chunk, vec));
+                                if embedded_batch.len() >= CONVO_SEND_BATCH {
+                                    embed_ns_ref.fetch_add(local_embed_ns, Ordering::Relaxed);
+                                    embedded_ref.fetch_add(embedded_batch.len(), Ordering::Relaxed);
+                                    local_embed_ns = 0;
+                                    let batch = std::mem::replace(
+                                        &mut embedded_batch,
+                                        Vec::with_capacity(CONVO_SEND_BATCH),
+                                    );
+                                    let t = std::mem::take(&mut turns_rem);
+                                    let d = std::mem::take(&mut dropped_rem);
+                                    let dups = std::mem::take(&mut dups_batch);
+                                    if tx_w.send((t, d, dups, batch)).is_err() {
+                                        return false;
+                                    }
+                                }
                             } else {
-                                dups += 1;
+                                dups_batch += 1;
                             }
                         }
 
-                        if !embedded_items.is_empty() {
+                        if !embedded_batch.is_empty() {
                             embed_ns_ref.fetch_add(local_embed_ns, Ordering::Relaxed);
-                            embedded_ref.fetch_add(embedded_items.len(), Ordering::Relaxed);
+                            embedded_ref.fetch_add(embedded_batch.len(), Ordering::Relaxed);
                         }
-                        tx_w.send((
-                            res.turns_extracted,
-                            res.chunks_dropped_short,
-                            dups,
-                            embedded_items,
-                        ))
-                        .is_ok()
+                        if turns_rem > 0
+                            || dropped_rem > 0
+                            || dups_batch > 0
+                            || !embedded_batch.is_empty()
+                        {
+                            tx_w.send((turns_rem, dropped_rem, dups_batch, embedded_batch))
+                                .is_ok()
+                        } else {
+                            true
+                        }
                     };
 
-                    // Claim PeerSwarm SQLite DBs first in parallel with the largest JSONL logs.
-                    loop {
-                        let di = next_db_ref.fetch_add(1, Ordering::Relaxed);
-                        if di >= dbs_ref.len() {
-                            break;
-                        }
-                        let res = extract_peerswarm_db(
-                            &dbs_ref[di],
-                            counter,
-                            cli.max_chunk_tokens,
-                            cli.min_chunk_tokens,
-                        );
-                        if !process_result(res) {
-                            return;
-                        }
-                    }
-
-                    // Pull session logs in strict largest-first LPT order.
                     loop {
                         let ji = next_job_ref.fetch_add(1, Ordering::Relaxed);
                         if ji >= jobs_ref.len() {
                             break;
                         }
-                        let (_, kind, path) = jobs_ref[ji];
-                        let res = match kind {
-                            SourceKind::Codex => extract_codex_file(
+                        let res = match jobs_ref[ji] {
+                            ConvoJob::PeerswarmDb(path) => extract_peerswarm_db(
                                 path,
                                 counter,
                                 cli.max_chunk_tokens,
                                 cli.min_chunk_tokens,
                             ),
-                            SourceKind::Claude => extract_claude_file(
+                            ConvoJob::Session(SourceKind::Codex, path) => extract_codex_file(
                                 path,
                                 counter,
                                 cli.max_chunk_tokens,
                                 cli.min_chunk_tokens,
                             ),
-                            SourceKind::Agy => extract_agy_file(
+                            ConvoJob::Session(SourceKind::Claude, path) => extract_claude_file(
                                 path,
                                 counter,
                                 cli.max_chunk_tokens,
                                 cli.min_chunk_tokens,
                             ),
-                            _ => unreachable!(),
+                            ConvoJob::Session(SourceKind::Agy, path) => extract_agy_file(
+                                path,
+                                counter,
+                                cli.max_chunk_tokens,
+                                cli.min_chunk_tokens,
+                            ),
+                            ConvoJob::Session(_, _) => unreachable!(),
                         };
                         if !process_result(res) {
                             return;
@@ -352,12 +467,19 @@ pub fn run_with_backends(
                             .chunks_by_kind
                             .entry(chunk.source_kind)
                             .or_insert(0) += 1;
-                        convo_pool.insert(chunk, &vec);
+                        if let Some((c, v)) = convo_mixer.push((chunk, vec)) {
+                            convo_pool.insert(c, &v);
+                        }
                     }
                     timings.pool_insert_only_secs += ti.elapsed().as_secs_f64();
                 }
             }
         });
+        let ti = Instant::now();
+        convo_mixer.drain_shuffled(|(chunk, vec)| {
+            convo_pool.insert(chunk, &vec);
+        });
+        timings.pool_insert_only_secs += ti.elapsed().as_secs_f64();
     }
     timings.convo_scan_and_embed_secs = t_convo.elapsed().as_secs_f64();
 
@@ -435,7 +557,43 @@ mod tests {
             no_auto_discover: true,
             batch_size: 8,
             threads: Some(2),
+            seed: cli::DEFAULT_SHUFFLE_SEED,
         }
+    }
+
+    #[test]
+    fn path_shuffle_key_is_deterministic_and_seed_sensitive() {
+        let paths: Vec<PathBuf> = (0..16)
+            .map(|i| PathBuf::from(format!("/repo_{}/src/file_{i}.rs", i / 4)))
+            .collect();
+        let mut order_a = paths.clone();
+        order_a.sort_by_key(|p| path_shuffle_key(42, p));
+        let mut order_a2 = paths.clone();
+        order_a2.sort_by_key(|p| path_shuffle_key(42, p));
+        let mut order_b = paths.clone();
+        order_b.sort_by_key(|p| path_shuffle_key(99, p));
+
+        assert_eq!(order_a, order_a2);
+        assert_ne!(order_a, paths);
+        assert_ne!(order_a, order_b);
+    }
+
+    #[test]
+    fn stream_mixer_preserves_multiset_and_bounds_memory() {
+        let mut mixer = StreamMixer::new(16, 12345);
+        let mut out = Vec::new();
+        for x in 0..200usize {
+            assert!(mixer.buf.len() <= 16);
+            if let Some(v) = mixer.push(x) {
+                out.push(v);
+            }
+        }
+        mixer.drain_shuffled(|v| out.push(v));
+        assert_eq!(out.len(), 200);
+        // Output should not stay in strict ascending order.
+        assert_ne!(out, (0..200).collect::<Vec<_>>());
+        out.sort_unstable();
+        assert_eq!(out, (0..200).collect::<Vec<_>>());
     }
 
     #[test]
