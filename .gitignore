@@ -1,0 +1,8 @@
+/target
+/local_output
+/.local
+*.jsonl
+*.db
+*.sqlite
+*.sqlite3
+.DS_Store

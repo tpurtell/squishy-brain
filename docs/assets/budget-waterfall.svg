@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="330" viewBox="0 0 840 330" fill="none">
+  <rect x="0" y="0" width="840" height="330" rx="16" fill="#0b1020" stroke="#334155" stroke-width="1.5"/>
+  <text x="24" y="30" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="14" font-weight="800" letter-spacing="0.5">SHARED C + P BUDGET &amp; SHORTFALL WATERFALL</text>
+  <text x="816" y="30" fill="#e9d5ff" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" text-anchor="end">Example: C = 350K, P = 150K → 500K</text>
+
+  <!-- Phase 1 -->
+  <text x="24" y="56" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="12" font-weight="800">PHASE 1 — STREAMING ACCUMULATION (BOTH RESERVOIRS CAP AT C + P = 500K)</text>
+
+  <g font-size="10.5" fill="#94a3b8" font-family="ui-monospace, monospace">
+    <text x="136" y="74">0K</text>
+    <text x="330" y="74">150K</text>
+    <text x="598" y="74">350K</text>
+    <text x="786" y="74">500K</text>
+  </g>
+  <line x1="340" y1="78" x2="340" y2="146" stroke="rgba(192,132,252,0.3)" stroke-dasharray="3 3"/>
+  <line x1="608" y1="78" x2="608" y2="146" stroke="rgba(56,189,248,0.3)" stroke-dasharray="3 3"/>
+  <line x1="812" y1="78" x2="812" y2="278" stroke="rgba(52,211,153,0.45)" stroke-dasharray="4 3"/>
+
+  <!-- Code bar -->
+  <text x="24" y="102" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="12" font-weight="700">Code Pool</text>
+  <rect x="140" y="84" width="672" height="26" rx="6" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="1.4"/>
+  <rect x="140" y="84" width="470" height="26" rx="6" fill="rgba(56,189,248,0.42)"/>
+  <text x="375" y="101" fill="#f0f9ff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" text-anchor="middle">Core C (350K)</text>
+  <text x="711" y="101" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle">+150K reserve</text>
+
+  <!-- Convo bar -->
+  <text x="24" y="136" fill="#e9d5ff" font-family="system-ui, sans-serif" font-size="12" font-weight="700">Convo Pool</text>
+  <rect x="140" y="118" width="672" height="26" rx="6" fill="rgba(192,132,252,0.18)" stroke="#a855f7" stroke-width="1.4"/>
+  <rect x="140" y="118" width="202" height="26" rx="6" fill="rgba(192,132,252,0.45)"/>
+  <text x="241" y="135" fill="#faf5ff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" text-anchor="middle">Core P (150K)</text>
+  <text x="577" y="135" fill="#e9d5ff" font-family="system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle">+350K reserve (held until finalization)</text>
+
+  <line x1="24" y1="158" x2="816" y2="158" stroke="#334155"/>
+
+  <!-- Phase 2 -->
+  <text x="24" y="178" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="12" font-weight="800">PHASE 2 — JOINT FINALIZATION (EXACT SAME CLOSEST-PAIR TRIM)</text>
+
+  <!-- Scenario A -->
+  <text x="24" y="200" fill="#6ee7b7" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">Scenario A: Both Abundant (Code ≥ 350K, Convo ≥ 150K)</text>
+  <text x="24" y="225" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="700">Total = 500K</text>
+  <rect x="140" y="208" width="470" height="26" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.3"/>
+  <text x="375" y="225" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" text-anchor="middle">code.jsonl — 350K</text>
+  <rect x="614" y="208" width="198" height="26" rx="6" fill="#7c3aed" stroke="#c084fc" stroke-width="1.3"/>
+  <text x="713" y="225" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" text-anchor="middle">convo.jsonl — 150K</text>
+
+  <!-- Scenario B -->
+  <text x="24" y="254" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">Scenario B: Convo Shortfall (Only 90K Convo Available → Code Smoothly Absorbs +60K!)</text>
+  <text x="24" y="279" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11" font-weight="700">Still 500K!</text>
+  <rect x="140" y="262" width="550" height="26" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.3"/>
+  <rect x="610" y="262" width="80" height="26" rx="0 6 6 0" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="1.2"/>
+  <text x="375" y="279" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" text-anchor="middle">code.jsonl — 350K + 60K = 410K</text>
+  <text x="650" y="279" fill="#082f49" font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">+60K</text>
+  <rect x="694" y="262" width="118" height="26" rx="6" fill="#7c3aed" stroke="#c084fc" stroke-width="1.3"/>
+  <text x="753" y="279" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" text-anchor="middle">90K</text>
+
+  <!-- Formula box -->
+  <rect x="20" y="294" width="800" height="26" rx="7" fill="rgba(16,185,129,0.1)" stroke="rgba(52,211,153,0.3)"/>
+  <text x="420" y="311" fill="#a7f3d0" font-family="ui-monospace, monospace" font-size="11" font-weight="700" text-anchor="middle">
+    code_target = min(code, C + max(0, P - convo))   |   convo_target = min(convo, P + max(0, C - code))
+  </text>
+</svg>

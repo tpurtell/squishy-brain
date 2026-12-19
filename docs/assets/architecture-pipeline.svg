@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" fill="none">
+  <defs>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="100%" stop-color="#111a30"/>
+    </linearGradient>
+    <linearGradient id="boxCode" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d2945"/>
+      <stop offset="100%" stop-color="#0f1d34"/>
+    </linearGradient>
+    <linearGradient id="boxConvo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2b1748"/>
+      <stop offset="100%" stop-color="#181331"/>
+    </linearGradient>
+    <linearGradient id="boxEmbed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34250d"/>
+      <stop offset="100%" stop-color="#1e1812"/>
+    </linearGradient>
+    <linearGradient id="boxOut" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c3028"/>
+      <stop offset="100%" stop-color="#0c1e20"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Self-contained dark card so it renders cleanly in both GitHub light & dark themes -->
+  <rect x="0" y="0" width="1280" height="340" rx="16" fill="url(#bg)" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Lane backgrounds -->
+  <rect x="16" y="16" width="1248" height="146" rx="12" fill="rgba(56,189,248,0.05)" stroke="rgba(56,189,248,0.22)" stroke-dasharray="5 5"/>
+  <text x="30" y="34" fill="#38bdf8" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="800" letter-spacing="1">CODE LANE — NOMINAL BUDGET C (DEFAULT 350K TOKENS)</text>
+
+  <rect x="16" y="178" width="1248" height="146" rx="12" fill="rgba(192,132,252,0.05)" stroke="rgba(192,132,252,0.22)" stroke-dasharray="5 5"/>
+  <text x="278" y="196" fill="#c084fc" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="800" letter-spacing="1">CONVERSATION &amp; MAIL LANE — NOMINAL BUDGET P (DEFAULT 150K TOKENS)</text>
+
+  <!-- Stage 1: Session Logs -->
+  <rect x="30" y="206" width="210" height="104" rx="10" fill="url(#boxConvo)" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="44" y="227" fill="#f3e8ff" font-family="system-ui, sans-serif" font-size="13" font-weight="800">1. Agent &amp; Mail Logs</text>
+  <text x="44" y="246" fill="#d8b4fe" font-family="system-ui, sans-serif" font-size="11">• Codex (~/.codex*/sessions)</text>
+  <text x="44" y="263" fill="#d8b4fe" font-family="system-ui, sans-serif" font-size="11">• Claude (~/.claude*/projects)</text>
+  <text x="44" y="280" fill="#d8b4fe" font-family="system-ui, sans-serif" font-size="11">• Antigravity (~/.gemini/agy*)</text>
+  <text x="44" y="297" fill="#e9d5ff" font-family="system-ui, sans-serif" font-size="11" font-weight="700">• PeerSwarm SQLite mail/asks</text>
+
+  <!-- Arrow up: extract cwds -->
+  <path d="M135 206 L135 152" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)"/>
+  <rect x="142" y="160" width="114" height="18" rx="5" fill="#0b1020" stroke="rgba(56,189,248,0.4)"/>
+  <text x="199" y="172" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="10" font-weight="700" text-anchor="middle">extract cwds &amp; roots</text>
+
+  <!-- Stage 1b: Repo Discovery -->
+  <rect x="30" y="44" width="210" height="104" rx="10" fill="url(#boxCode)" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="44" y="65" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="13" font-weight="800">1b. Auto Repo Discovery</text>
+  <text x="44" y="84" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="11">• Collapse git worktrees → root</text>
+  <text x="44" y="101" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="11">• Parallel .gitignore walk</text>
+  <text x="44" y="118" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="11">• Code/script/build ext filter</text>
+  <text x="44" y="135" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="11" font-weight="700">• Cut files w/ ultra-long lines</text>
+
+  <!-- Stage 2a: Code Chunker -->
+  <path d="M240 96 L272 96" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)"/>
+  <rect x="276" y="44" width="184" height="104" rx="10" fill="url(#boxCode)" stroke="#38bdf8" stroke-width="1.3"/>
+  <text x="290" y="65" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="13" font-weight="800">2a. Code Chunker</text>
+  <text x="290" y="85" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• Line-aligned ≤ 4K tok</text>
+  <text x="290" y="102" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• Exact hash dedupe</text>
+  <rect x="290" y="113" width="156" height="22" rx="6" fill="rgba(56,189,248,0.15)" stroke="rgba(56,189,248,0.4)"/>
+  <text x="368" y="128" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="10.2" font-weight="700" text-anchor="middle">chars/4 | --tokenizer</text>
+
+  <!-- Stage 2b: Convo Extractor -->
+  <path d="M240 258 L272 258" stroke="#c084fc" stroke-width="2" marker-end="url(#arrViolet)"/>
+  <rect x="276" y="206" width="184" height="104" rx="10" fill="url(#boxConvo)" stroke="#a855f7" stroke-width="1.3"/>
+  <text x="290" y="227" fill="#f3e8ff" font-family="system-ui, sans-serif" font-size="13" font-weight="800">2b. Turn Extractor</text>
+  <text x="290" y="247" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• SIMD byte prefilter</text>
+  <text x="290" y="264" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• User + Assistant pairs</text>
+  <rect x="290" y="275" width="156" height="22" rx="6" fill="rgba(192,132,252,0.15)" stroke="rgba(192,132,252,0.4)"/>
+  <text x="368" y="290" fill="#e9d5ff" font-family="ui-monospace, monospace" font-size="10.2" font-weight="700" text-anchor="middle">≤ 4K tok • line/row ID</text>
+
+  <!-- Stage 3: Shared Model2Vec Embedder -->
+  <path d="M460 96 L494 96 L494 128 L514 128" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)"/>
+  <path d="M460 258 L494 258 L494 218 L514 218" stroke="#c084fc" stroke-width="2" marker-end="url(#arrViolet)"/>
+
+  <rect x="518" y="76" width="194" height="188" rx="12" fill="url(#boxEmbed)" stroke="#f59e0b" stroke-width="1.6"/>
+  <text x="615" y="101" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" text-anchor="middle">3. Static Embedder</text>
+  <rect x="534" y="112" width="162" height="26" rx="7" fill="rgba(251,191,36,0.15)" stroke="rgba(251,191,36,0.45)"/>
+  <text x="615" y="129" fill="#fde68a" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" text-anchor="middle">model2vec-rs</text>
+  <text x="615" y="156" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" text-anchor="middle">minishlab/</text>
+  <text x="615" y="171" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" text-anchor="middle">potion-retrieval-32M</text>
+  <line x1="538" y1="184" x2="692" y2="184" stroke="rgba(251,191,36,0.28)"/>
+  <text x="615" y="203" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.8" text-anchor="middle">• Pure CPU lookup</text>
+  <text x="615" y="221" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.8" text-anchor="middle">• Rayon batch parallel</text>
+  <text x="615" y="239" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.8" text-anchor="middle">• L2 unit-norm f32</text>
+
+  <!-- Stage 4: Dual Reservoirs -->
+  <path d="M712 128 L738 128 L738 96 L760 96" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrAmber)"/>
+  <path d="M712 218 L738 218 L738 258 L760 258" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrAmber)"/>
+
+  <rect x="764" y="42" width="222" height="108" rx="10" fill="url(#boxCode)" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="778" y="64" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="13" font-weight="800">4a. Code Reservoir</text>
+  <text x="778" y="83" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="11">• Hard cap: <tspan fill="#fef08a" font-weight="800">C + P (500K)</tspan></text>
+  <text x="778" y="100" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• Exact SIMD NN cache</text>
+  <text x="778" y="117" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• Evict closest-pair denser</text>
+  <text x="778" y="135" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">O(C+P) RAM • Zero vector DB</text>
+
+  <rect x="764" y="204" width="222" height="108" rx="10" fill="url(#boxConvo)" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="778" y="226" fill="#f3e8ff" font-family="system-ui, sans-serif" font-size="13" font-weight="800">4b. Convo Reservoir</text>
+  <text x="778" y="245" fill="#e9d5ff" font-family="system-ui, sans-serif" font-size="11">• Hard cap: <tspan fill="#fef08a" font-weight="800">C + P (500K)</tspan></text>
+  <text x="778" y="262" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• Exact SIMD NN cache</text>
+  <text x="778" y="279" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">• Evict closest-pair denser</text>
+  <text x="778" y="297" fill="#d8b4fe" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">O(C+P) RAM • Zero vector DB</text>
+
+  <!-- Shared C+P Finalizer -->
+  <path d="M986 96 L1026 96 L1026 142" stroke="#38bdf8" stroke-width="2"/>
+  <path d="M986 258 L1026 258 L1026 206" stroke="#c084fc" stroke-width="2"/>
+  <rect x="996" y="140" width="90" height="68" rx="10" fill="#17253f" stroke="#34d399" stroke-width="1.6"/>
+  <text x="1041" y="162" fill="#6ee7b7" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" text-anchor="middle">C + P</text>
+  <text x="1041" y="178" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">Rebalance</text>
+  <text x="1041" y="193" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">&amp; Trim</text>
+
+  <!-- Outputs -->
+  <path d="M1086 160 L1102 160 L1102 96 L1118 96" stroke="#34d399" stroke-width="2" marker-end="url(#arrGreen)"/>
+  <path d="M1086 188 L1102 188 L1102 258 L1118 258" stroke="#34d399" stroke-width="2" marker-end="url(#arrGreen)"/>
+
+  <rect x="1122" y="44" width="130" height="104" rx="10" fill="url(#boxOut)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="1134" y="66" fill="#d1fae5" font-family="ui-monospace, monospace" font-size="12.5" font-weight="800">code.jsonl</text>
+  <text x="1134" y="86" fill="#6ee7b7" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">≤ C (+shortfall)</text>
+  <text x="1134" y="106" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">text, source_path,</text>
+  <text x="1134" y="121" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">start_line, end,</text>
+  <text x="1134" y="136" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">tokens, kind</text>
+
+  <rect x="1122" y="206" width="130" height="104" rx="10" fill="url(#boxOut)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="1134" y="228" fill="#d1fae5" font-family="ui-monospace, monospace" font-size="12.5" font-weight="800">convo.jsonl</text>
+  <text x="1134" y="248" fill="#6ee7b7" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">≤ P (+shortfall)</text>
+  <text x="1134" y="268" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">text, source_path,</text>
+  <text x="1134" y="283" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">start_line, end,</text>
+  <text x="1134" y="298" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">tokens, kind</text>
+</svg>

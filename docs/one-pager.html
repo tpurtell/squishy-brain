@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>squishy-brain — Architecture One-Pager</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1600px;
+    height: 1248px;
+    overflow: hidden;
+    background: #0b1020;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #e6edf7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    width: 1600px;
+    height: 1248px;
+    padding: 24px 32px 24px 32px;
+    background:
+      radial-gradient(900px 500px at 8% 0%, rgba(56, 189, 248, 0.14), transparent 65%),
+      radial-gradient(850px 500px at 92% 6%, rgba(168, 85, 247, 0.14), transparent 65%),
+      radial-gradient(900px 480px at 50% 100%, rgba(16, 185, 129, 0.09), transparent 65%),
+      linear-gradient(180deg, #0b1020 0%, #0e1529 52%, #0b1020 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 24px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(22, 32, 58, 0.92), rgba(17, 24, 45, 0.92));
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .title-block { display: flex; flex-direction: column; gap: 5px; }
+  .title-row { display: flex; align-items: center; gap: 14px; }
+  .logo-badge {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8 55%, #c084fc);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 16px rgba(129, 140, 248, 0.45);
+    flex-shrink: 0;
+  }
+  h1 {
+    font-size: 31px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    background: linear-gradient(90deg, #f8fafc 0%, #bae6fd 52%, #ddd6fe 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .pill {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+  }
+  .pill.purple { border-color: rgba(192, 132, 252, 0.38); background: rgba(192, 132, 252, 0.12); color: #e9d5ff; }
+  .pill.emerald { border-color: rgba(52, 211, 153, 0.38); background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }
+  .subtitle { font-size: 14.5px; color: #cbd5e1; max-width: 960px; }
+  .subtitle strong { color: #f8fafc; font-weight: 600; }
+
+  .target-box {
+    display: flex; gap: 10px; align-items: center;
+  }
+  .metric-chip {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px;
+    padding: 8px 14px;
+    text-align: center;
+    min-width: 112px;
+  }
+  .metric-val { font-size: 18px; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em; }
+  .metric-val.cyan { color: #38bdf8; }
+  .metric-val.violet { color: #c084fc; }
+  .metric-val.green { color: #34d399; }
+  .metric-lbl { font-size: 10.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; font-weight: 600; }
+
+  /* Generic card */
+  .card {
+    background: linear-gradient(180deg, rgba(19, 28, 51, 0.9), rgba(13, 20, 38, 0.92));
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 15px;
+    padding: 15px 20px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    display: flex;
+    flex-direction: column;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 11px;
+  }
+  .card-title {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 13.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #f1f5f9;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot.rose { background: #fb7185; box-shadow: 0 0 10px #fb7185; }
+  .dot.cyan { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
+  .dot.amber { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+  .dot.emerald { background: #34d399; box-shadow: 0 0 10px #34d399; }
+  .dot.violet { background: #c084fc; box-shadow: 0 0 10px #c084fc; }
+  .card-tag {
+    font-size: 11px; font-weight: 600; color: #94a3b8;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    padding: 3px 9px; border-radius: 8px;
+  }
+
+  /* Row 1: Problem & Goals */
+  .row1 {
+    display: grid;
+    grid-template-columns: 1.05fr 1.25fr;
+    gap: 16px;
+    height: 256px;
+  }
+  .problem-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    flex: 1;
+  }
+  .prob-box {
+    border-radius: 11px;
+    padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .prob-box.bad1 {
+    background: linear-gradient(160deg, rgba(244, 63, 94, 0.12), rgba(15, 23, 42, 0.65));
+    border: 1px solid rgba(244, 63, 94, 0.3);
+  }
+  .prob-box.bad2 {
+    background: linear-gradient(160deg, rgba(251, 146, 60, 0.12), rgba(15, 23, 42, 0.65));
+    border: 1px solid rgba(251, 146, 60, 0.3);
+  }
+  .prob-h { font-size: 13.5px; font-weight: 700; color: #fecdd3; display: flex; align-items: center; gap: 6px; }
+  .prob-box.bad2 .prob-h { color: #fed7aa; }
+  .prob-p { font-size: 12.2px; line-height: 1.45; color: #cbd5e1; }
+  .prob-stat {
+    margin-top: auto; font-size: 11.5px; font-weight: 700; color: #fda4af;
+    background: rgba(15, 23, 42, 0.6); padding: 5px 9px; border-radius: 7px;
+  }
+  .prob-box.bad2 .prob-stat { color: #fdba74; }
+
+  .goals-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+    flex: 1;
+  }
+  .goal-item {
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    padding: 9px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .goal-h { font-size: 12.8px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 7px; }
+  .goal-num {
+    font-size: 10.5px; font-weight: 800; width: 19px; height: 19px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .g1 { background: rgba(56, 189, 248, 0.22); color: #38bdf8; }
+  .g2 { background: rgba(192, 132, 252, 0.22); color: #c084fc; }
+  .g3 { background: rgba(251, 191, 36, 0.22); color: #fbbf24; }
+  .g4 { background: rgba(52, 211, 153, 0.22); color: #34d399; }
+  .goal-p { font-size: 11.8px; line-height: 1.38; color: #94a3b8; }
+  .goal-p code { color: #e2e8f0; background: rgba(51, 65, 85, 0.65); padding: 1px 4px; border-radius: 4px; font-size: 11px; font-family: "JetBrains Mono", "Fira Code", monospace; }
+
+  /* Row 2: Pipeline Hero */
+  .row2 { height: 368px; }
+  .pipeline-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
+
+  /* Row 3: Algorithm + Budget */
+  .row3 {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 16px;
+    height: 368px;
+  }
+  .viz-wrap { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 18px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .footer-items { display: flex; gap: 22px; align-items: center; }
+  .footer-item strong { color: #e2e8f0; font-weight: 600; }
+  .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="title-block">
+      <div class="title-row">
+        <div class="logo-badge">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <circle cx="7" cy="7" r="2.6" fill="#0b1020"/>
+            <circle cx="17.5" cy="6.5" r="2.2" fill="#0b1020"/>
+            <circle cx="6.5" cy="17.5" r="2.2" fill="#0b1020"/>
+            <circle cx="17" cy="17" r="2.6" fill="#0b1020"/>
+            <circle cx="12" cy="12" r="2.8" fill="#ffffff"/>
+            <path d="M9 8.8L10.4 10.4M15.6 8.3L13.7 10.2M8.3 15.6L10.2 13.7M15.2 15.2L13.7 13.7" stroke="#0b1020" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1>squishy-brain</h1>
+        <span class="pill">Rust CLI</span>
+        <span class="pill purple">model2vec-rs</span>
+        <span class="pill emerald">Constant-Memory Streaming</span>
+      </div>
+      <div class="subtitle">
+        Personal LLM calibration-set builder: distills <strong>millions of noisy local repo &amp; AI-session tokens</strong> into a maximally diverse, exact-budget calibration corpus — in seconds on CPU.
+      </div>
+    </div>
+    <div class="target-box">
+      <div class="metric-chip">
+        <div class="metric-val cyan">350K</div>
+        <div class="metric-lbl">Code Budget (C)</div>
+      </div>
+      <div class="metric-chip">
+        <div class="metric-val violet">150K</div>
+        <div class="metric-lbl">Convo Budget (P)</div>
+      </div>
+      <div class="metric-chip">
+        <div class="metric-val green">O(C+P)</div>
+        <div class="metric-lbl">Peak Vector RAM</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 1: PROBLEM + GOALS -->
+  <div class="row1">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot rose"></span> Problem Statement</div>
+        <div class="card-tag">Why LLM Quantization Calibration Drifts</div>
+      </div>
+      <div class="problem-grid">
+        <div class="prob-box bad1">
+          <div class="prob-h">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Generic Web Crawls Miss Your Work
+          </div>
+          <div class="prob-p">
+            WikiText, C4, and general chat dumps don't match your real activation distribution — systems code, build scripts, multi-turn debugging, and agentic tool workflows.
+          </div>
+          <div class="prob-stat">Result: Mis-weighted Hessians &amp; degraded coding accuracy</div>
+        </div>
+        <div class="prob-box bad2">
+          <div class="prob-h">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="4" rx="1" stroke="#fb923c" stroke-width="2"/><rect x="3" y="10" width="18" height="4" rx="1" stroke="#fb923c" stroke-width="2"/><rect x="3" y="16" width="18" height="4" rx="1" stroke="#fb923c" stroke-width="2"/></svg>
+            Raw Personal Archives Are 90% Noise
+          </div>
+          <div class="prob-p">
+            Real dev machines hold 10M–100M+ tokens across duplicate git worktrees, boilerplate, retries, minified bundles, and logs — too huge and repetitive to feed straight to calibration.
+          </div>
+          <div class="prob-stat">Result: Redundant samples &amp; O(corpus) memory blowup</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot cyan"></span> Architecture Goals</div>
+        <div class="card-tag">4 Core Engineering Constraints</div>
+      </div>
+      <div class="goals-grid">
+        <div class="goal-item">
+          <div class="goal-h"><span class="goal-num g1">1</span> Zero-Config Corpus Discovery</div>
+          <div class="goal-p">Scans <code>Codex</code>, <code>Claude</code>, <code>Antigravity</code> &amp; mail logs to auto-discover every active project folder, collapsing duplicate git worktrees to canonical roots.</div>
+        </div>
+        <div class="goal-item">
+          <div class="goal-h"><span class="goal-num g2">2</span> Pure In-Memory Diversity Selection</div>
+          <div class="goal-p">No vector DB. Embeds 4K-token chunks via <code>model2vec-rs</code> (<code>potion-retrieval-32M</code>); evicts one of the two closest vectors whenever budget overflows.</div>
+        </div>
+        <div class="goal-item">
+          <div class="goal-h"><span class="goal-num g3">3</span> Shared C + P Budget Guarantee</div>
+          <div class="goal-p">Accumulates both code &amp; convo up to <code>C + P</code> so final trimming hits exact <code>C</code> + <code>P</code> — or smoothly absorbs shortfalls to still deliver <code>C + P</code> total.</div>
+        </div>
+        <div class="goal-item">
+          <div class="goal-h"><span class="goal-num g4">4</span> Blazing Rust Speed &amp; Traceability</div>
+          <div class="goal-p">Default <code>chars / 4</code> or parallel HF <code>tokenizers</code>, ultra-long-line rejection, and two local-only JSONL outputs tagged with <code>source_path</code> + <code>start_line</code>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2: END-TO-END STREAMING PIPELINE SVG -->
+  <div class="card row2">
+    <div class="card-head">
+      <div class="card-title"><span class="dot emerald"></span> End-to-End Streaming Pipeline Architecture</div>
+      <div class="card-tag mono">Discover → Filter &amp; Chunk (≤4K) → Embed (CPU Static) → Closest-Pair Evict → Dual JSONL</div>
+    </div>
+    <div class="pipeline-wrap">
+      <svg width="1496" height="304" viewBox="0 0 1496 304" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <linearGradient id="boxCode" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0c263f"/>
+            <stop offset="100%" stop-color="#0d1b31"/>
+          </linearGradient>
+          <linearGradient id="boxConvo" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#281642"/>
+            <stop offset="100%" stop-color="#17132f"/>
+          </linearGradient>
+          <linearGradient id="boxEmbed" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#31240e"/>
+            <stop offset="100%" stop-color="#1d1812"/>
+          </linearGradient>
+          <linearGradient id="boxOut" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0b2d26"/>
+            <stop offset="100%" stop-color="#0c1d1f"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Lane Backgrounds -->
+        <rect x="0" y="6" width="1496" height="140" rx="14" fill="rgba(56,189,248,0.045)" stroke="rgba(56,189,248,0.16)" stroke-dasharray="5 5"/>
+        <text x="16" y="25" fill="#38bdf8" font-size="11" font-weight="800" letter-spacing="1.2">CODE LANE (TARGET C = 350K TOKENS)</text>
+
+        <rect x="0" y="158" width="1496" height="140" rx="14" fill="rgba(192,132,252,0.045)" stroke="rgba(192,132,252,0.16)" stroke-dasharray="5 5"/>
+        <text x="290" y="177" fill="#c084fc" font-size="10.8" font-weight="800" letter-spacing="1.0">CONVERSATION &amp; MAIL LANE (P = 150K)</text>
+
+        <!-- STAGE 1: SESSION LOGS (bottom-left feeds BOTH lanes) -->
+        <rect x="16" y="188" width="232" height="98" rx="12" fill="url(#boxConvo)" stroke="#a855f7" stroke-width="1.6"/>
+        <text x="32" y="210" fill="#f3e8ff" font-size="13.5" font-weight="800">1. Session &amp; Mail Logs</text>
+        <text x="32" y="229" fill="#d8b4fe" font-size="11.5">• Codex (~/.codex/sessions)</text>
+        <text x="32" y="245" fill="#d8b4fe" font-size="11.5">• Claude (~/.claude/projects)</text>
+        <text x="32" y="261" fill="#d8b4fe" font-size="11.5">• Antigravity (~/.gemini/agy*)</text>
+        <text x="32" y="277" fill="#e9d5ff" font-size="11.5" font-weight="700">• Mail DB (operator prompts)</text>
+
+        <!-- Arrow UP from Session Logs -> Project Root Discovery -->
+        <path d="M132 188 L132 136" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrCyan)"/>
+        <rect x="140" y="143" width="120" height="18" rx="5" fill="#0b1020" stroke="rgba(56,189,248,0.35)"/>
+        <text x="200" y="155" fill="#7dd3fc" font-size="10.2" font-weight="700" text-anchor="middle">extract cwds &amp; roots</text>
+
+        <!-- STAGE 1b: CODE DISCOVERY + FILTER -->
+        <rect x="16" y="36" width="232" height="98" rx="12" fill="url(#boxCode)" stroke="#38bdf8" stroke-width="1.6"/>
+        <text x="32" y="58" fill="#e0f2fe" font-size="13.5" font-weight="800">1b. Auto Repo Discovery</text>
+        <text x="32" y="77" fill="#bae6fd" font-size="11.5">• Collapse git worktrees → root</text>
+        <text x="32" y="93" fill="#bae6fd" font-size="11.5">• Parallel .gitignore walk</text>
+        <text x="32" y="109" fill="#bae6fd" font-size="11.5">• Code/script/build ext filter</text>
+        <text x="32" y="125" fill="#7dd3fc" font-size="11.5" font-weight="700">• Drop files w/ ultra-long lines</text>
+
+        <!-- STAGE 2 TOP: CODE CHUNKER -->
+        <path d="M248 85 L286 85" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrCyan)"/>
+        <rect x="290" y="36" width="218" height="98" rx="12" fill="url(#boxCode)" stroke="#38bdf8" stroke-width="1.4"/>
+        <text x="306" y="58" fill="#e0f2fe" font-size="13.5" font-weight="800">2a. Code Chunker</text>
+        <text x="306" y="78" fill="#cbd5e1" font-size="11.5">• Line-aligned ≤ 4K tokens</text>
+        <text x="306" y="95" fill="#cbd5e1" font-size="11.5">• Tracks path + start_line</text>
+        <rect x="306" y="105" width="186" height="21" rx="6" fill="rgba(56,189,248,0.14)" stroke="rgba(56,189,248,0.35)"/>
+        <text x="399" y="119" fill="#7dd3fc" font-size="10.8" font-weight="700" text-anchor="middle" font-family="monospace">chars/4 OR --tokenizer</text>
+
+        <!-- STAGE 2 BOTTOM: CONVO EXTRACTOR -->
+        <path d="M248 237 L286 237" stroke="#c084fc" stroke-width="2.2" marker-end="url(#arrViolet)"/>
+        <rect x="290" y="188" width="218" height="98" rx="12" fill="url(#boxConvo)" stroke="#a855f7" stroke-width="1.4"/>
+        <text x="306" y="210" fill="#f3e8ff" font-size="13.5" font-weight="800">2b. Turn &amp; Mail Chunker</text>
+        <text x="306" y="230" fill="#cbd5e1" font-size="11.5">• Prompt + Assistant pairs</text>
+        <text x="306" y="247" fill="#cbd5e1" font-size="11.5">• Strips system boilerplate</text>
+        <rect x="306" y="257" width="186" height="21" rx="6" fill="rgba(192,132,252,0.14)" stroke="rgba(192,132,252,0.38)"/>
+        <text x="399" y="271" fill="#e9d5ff" font-size="10.8" font-weight="700" text-anchor="middle" font-family="monospace">≤ 4K tok • path + line/id</text>
+
+        <!-- STAGE 3: SHARED MODEL2VEC EMBEDDER (spans middle!) -->
+        <path d="M508 85 L550 85 L550 118 L572 118" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrCyan)"/>
+        <path d="M508 237 L550 237 L550 202 L572 202" stroke="#c084fc" stroke-width="2.2" marker-end="url(#arrViolet)"/>
+
+        <rect x="576" y="64" width="224" height="190" rx="14" fill="url(#boxEmbed)" stroke="#f59e0b" stroke-width="1.8"/>
+        <text x="688" y="90" fill="#fef3c7" font-size="14" font-weight="800" text-anchor="middle">3. Fast Static Embedder</text>
+        <rect x="594" y="102" width="188" height="28" rx="8" fill="rgba(251,191,36,0.14)" stroke="rgba(251,191,36,0.4)"/>
+        <text x="688" y="120" fill="#fde68a" font-size="11.5" font-weight="700" text-anchor="middle" font-family="monospace">model2vec-rs</text>
+        <text x="688" y="148" fill="#fcd34d" font-size="11.2" font-weight="700" text-anchor="middle" font-family="monospace">minishlab/</text>
+        <text x="688" y="164" fill="#fcd34d" font-size="11.2" font-weight="700" text-anchor="middle" font-family="monospace">potion-retrieval-32M</text>
+        <line x1="600" y1="178" x2="776" y2="178" stroke="rgba(251,191,36,0.22)"/>
+        <text x="688" y="198" fill="#e2e8f0" font-size="11.3" text-anchor="middle">• Pure CPU lookup (no GPU)</text>
+        <text x="688" y="216" fill="#e2e8f0" font-size="11.3" text-anchor="middle">• Rayon parallel batching</text>
+        <text x="688" y="234" fill="#e2e8f0" font-size="11.3" text-anchor="middle">• L2-normalized f32 vectors</text>
+
+        <!-- STAGE 4: DUAL STREAMING RESERVOIRS -->
+        <path d="M800 118 L830 118 L830 85 L856 85" stroke="#fbbf24" stroke-width="2.2" marker-end="url(#arrAmber)"/>
+        <path d="M800 202 L830 202 L830 237 L856 237" stroke="#fbbf24" stroke-width="2.2" marker-end="url(#arrAmber)"/>
+
+        <!-- Code Reservoir -->
+        <rect x="860" y="32" width="270" height="104" rx="12" fill="url(#boxCode)" stroke="#38bdf8" stroke-width="1.6"/>
+        <text x="876" y="54" fill="#e0f2fe" font-size="13.5" font-weight="800">4a. Code Diversity Reservoir</text>
+        <text x="876" y="73" fill="#bae6fd" font-size="11.5">• Streaming cap: <tspan fill="#fef08a" font-weight="800">C + P (500K)</tspan></text>
+        <text x="876" y="90" fill="#cbd5e1" font-size="11.5">• Exact SIMD nearest-neighbor cache</text>
+        <text x="876" y="107" fill="#cbd5e1" font-size="11.5">• While tok &gt; cap: evict closest pair</text>
+        <text x="876" y="124" fill="#7dd3fc" font-size="11" font-weight="700">Constant RAM • Zero disk index</text>
+
+        <!-- Convo Reservoir -->
+        <rect x="860" y="184" width="270" height="104" rx="12" fill="url(#boxConvo)" stroke="#a855f7" stroke-width="1.6"/>
+        <text x="876" y="206" fill="#f3e8ff" font-size="13.5" font-weight="800">4b. Convo Diversity Reservoir</text>
+        <text x="876" y="225" fill="#e9d5ff" font-size="11.5">• Streaming cap: <tspan fill="#fef08a" font-weight="800">C + P (500K)</tspan></text>
+        <text x="876" y="242" fill="#cbd5e1" font-size="11.5">• Exact SIMD nearest-neighbor cache</text>
+        <text x="876" y="259" fill="#cbd5e1" font-size="11.5">• While tok &gt; cap: evict closest pair</text>
+        <text x="876" y="276" fill="#d8b4fe" font-size="11" font-weight="700">Constant RAM • Zero disk index</text>
+
+        <!-- Shared C+P Finalizer Bridge -->
+        <path d="M1130 85 L1178 85 L1178 130" stroke="#38bdf8" stroke-width="2.2"/>
+        <path d="M1130 237 L1178 237 L1178 190" stroke="#c084fc" stroke-width="2.2"/>
+        <rect x="1142" y="126" width="108" height="66" rx="10" fill="#17253f" stroke="#34d399" stroke-width="1.6"/>
+        <text x="1196" y="148" fill="#6ee7b7" font-size="11.5" font-weight="800" text-anchor="middle">C + P Final</text>
+        <text x="1196" y="164" fill="#e2e8f0" font-size="11" font-weight="700" text-anchor="middle">Rebalance &amp;</text>
+        <text x="1196" y="180" fill="#e2e8f0" font-size="11" font-weight="700" text-anchor="middle">Trim</text>
+
+        <!-- Arrows to Outputs -->
+        <path d="M1250 146 L1272 146 L1272 85 L1292 85" stroke="#34d399" stroke-width="2.2" marker-end="url(#arrGreen)"/>
+        <path d="M1250 174 L1272 174 L1272 237 L1292 237" stroke="#34d399" stroke-width="2.2" marker-end="url(#arrGreen)"/>
+
+        <!-- STAGE 5: OUTPUT JSONLs -->
+        <rect x="1296" y="36" width="186" height="98" rx="12" fill="url(#boxOut)" stroke="#34d399" stroke-width="1.6"/>
+        <text x="1312" y="59" fill="#d1fae5" font-size="13.5" font-weight="800" font-family="monospace">code.jsonl</text>
+        <text x="1312" y="79" fill="#6ee7b7" font-size="11.5" font-weight="700">≤ 350K tok (+shortfall)</text>
+        <text x="1312" y="98" fill="#cbd5e1" font-size="10.8" font-family="monospace">{text, source_path,</text>
+        <text x="1312" y="114" fill="#cbd5e1" font-size="10.8" font-family="monospace"> start_line, tokens}</text>
+
+        <rect x="1296" y="188" width="186" height="98" rx="12" fill="url(#boxOut)" stroke="#34d399" stroke-width="1.6"/>
+        <text x="1312" y="211" fill="#d1fae5" font-size="13.5" font-weight="800" font-family="monospace">convo.jsonl</text>
+        <text x="1312" y="231" fill="#6ee7b7" font-size="11.5" font-weight="700">≤ 150K tok (+shortfall)</text>
+        <text x="1312" y="250" fill="#cbd5e1" font-size="10.8" font-family="monospace">{text, source_path,</text>
+        <text x="1312" y="266" fill="#cbd5e1" font-size="10.8" font-family="monospace"> start_line, tokens}</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ROW 3: CLOSEST-PAIR EVICTION + SHARED C+P WATERFALL -->
+  <div class="row3">
+
+    <!-- BOTTOM LEFT: VECTOR SPACE CLOSEST PAIR -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot amber"></span> Constant-Memory Closest-Pair Diversity Eviction</div>
+        <div class="card-tag mono">max cos(u, v) pruning</div>
+      </div>
+      <div class="viz-wrap">
+        <svg width="735" height="296" viewBox="0 0 735 296" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Left: 2D Embedding Space Plot -->
+          <rect x="2" y="4" width="420" height="242" rx="12" fill="#091021" stroke="rgba(148,163,184,0.22)"/>
+          <!-- Subtle grid -->
+          <g stroke="rgba(148,163,184,0.08)" stroke-width="1">
+            <line x1="72" y1="4" x2="72" y2="246"/>
+            <line x1="142" y1="4" x2="142" y2="246"/>
+            <line x1="212" y1="4" x2="212" y2="246"/>
+            <line x1="282" y1="4" x2="282" y2="246"/>
+            <line x1="352" y1="4" x2="352" y2="246"/>
+            <line x1="2" y1="64" x2="422" y2="64"/>
+            <line x1="2" y1="125" x2="422" y2="125"/>
+            <line x1="2" y1="186" x2="422" y2="186"/>
+          </g>
+          <text x="16" y="24" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.8">UNIT-NORMALIZED EMBEDDING SPACE (2D PROJECTION)</text>
+
+          <!-- Semantic Hull Envelope -->
+          <path d="M58 66 L180 54 L345 60 L388 128 L344 192 L182 198 L56 172 Z"
+                fill="rgba(56,189,248,0.05)" stroke="rgba(56,189,248,0.28)" stroke-width="1.3" stroke-dasharray="4 4"/>
+
+          <!-- Dense cluster halo -->
+          <circle cx="256" cy="122" r="50" fill="rgba(251,113,133,0.09)" stroke="rgba(251,113,133,0.35)" stroke-dasharray="4 3"/>
+          <text x="256" y="83" fill="#fda4af" font-size="10.2" font-weight="700" text-anchor="middle">redundant cluster</text>
+
+          <!-- Frontier / diverse kept points -->
+          <g>
+            <circle cx="58" cy="66" r="7" fill="#34d399" stroke="#064e3b" stroke-width="2"/>
+            <text x="58" y="53" fill="#a7f3d0" font-size="9.5" text-anchor="middle">CUDA kernel</text>
+
+            <circle cx="180" cy="54" r="7" fill="#34d399" stroke="#064e3b" stroke-width="2"/>
+            <text x="180" y="42" fill="#a7f3d0" font-size="9.5" text-anchor="middle">Rust async</text>
+
+            <circle cx="345" cy="60" r="7" fill="#34d399" stroke="#064e3b" stroke-width="2"/>
+            <text x="345" y="48" fill="#a7f3d0" font-size="9.5" text-anchor="middle">CMake/CI</text>
+
+            <circle cx="388" cy="128" r="7" fill="#34d399" stroke="#064e3b" stroke-width="2"/>
+            <text x="376" y="146" fill="#a7f3d0" font-size="9.5" text-anchor="middle">SQL/DB</text>
+
+            <circle cx="344" cy="192" r="7" fill="#34d399" stroke="#064e3b" stroke-width="2"/>
+            <text x="344" y="210" fill="#a7f3d0" font-size="9.5" text-anchor="middle">Shell ops</text>
+
+            <circle cx="182" cy="198" r="7" fill="#34d399" stroke="#064e3b" stroke-width="2"/>
+            <text x="182" y="214" fill="#a7f3d0" font-size="9.5" text-anchor="middle">Python eval</text>
+
+            <circle cx="56" cy="172" r="7" fill="#34d399" stroke="#064e3b" stroke-width="2"/>
+            <text x="58" y="190" fill="#a7f3d0" font-size="9.5" text-anchor="middle">Debug chat</text>
+
+            <circle cx="118" cy="112" r="6.5" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2"/>
+            <circle cx="312" cy="160" r="6.5" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2"/>
+          </g>
+
+          <!-- Cluster points -->
+          <circle cx="228" cy="112" r="6.5" fill="#fbbf24" stroke="#78350f" stroke-width="1.8"/>
+          <circle cx="278" cy="140" r="6.5" fill="#fbbf24" stroke="#78350f" stroke-width="1.8"/>
+          <circle cx="282" cy="108" r="6.5" fill="#fbbf24" stroke="#78350f" stroke-width="1.8"/>
+
+          <!-- Closest Pair (a, b) -->
+          <line x1="250" y1="125" x2="266" y2="119" stroke="#f43f5e" stroke-width="2.6"/>
+          <!-- Point b (kept) -->
+          <circle cx="267" cy="119" r="7.5" fill="#38bdf8" stroke="#ffffff" stroke-width="2"/>
+          <text x="278" y="122" fill="#bae6fd" font-size="10.5" font-weight="800">b</text>
+          <!-- Point a (EVICTED) -->
+          <circle cx="248" cy="126" r="8.5" fill="#f43f5e" stroke="#ffffff" stroke-width="2"/>
+          <path d="M244 122L252 130M252 122L244 130" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+
+          <!-- Callout to evicted point a -->
+          <path d="M240 132 L198 148" stroke="#fb7185" stroke-width="1.8" stroke-dasharray="3 2"/>
+          <rect x="74" y="136" width="126" height="36" rx="7" fill="#2c0f1d" stroke="#fb7185" stroke-width="1.3"/>
+          <text x="137" y="151" fill="#fecdd3" font-size="10.5" font-weight="800" text-anchor="middle">EVICT a (cos=0.98)</text>
+          <text x="137" y="165" fill="#fda4af" font-size="9.6" text-anchor="middle">higher 2nd-NN density</text>
+
+          <!-- Legend cleanly separated at bottom -->
+          <line x1="12" y1="223" x2="412" y2="223" stroke="rgba(148,163,184,0.14)"/>
+          <circle cx="22" cy="235" r="4.5" fill="#34d399"/>
+          <text x="31" y="238" fill="#94a3b8" font-size="9.8">Diverse frontier (kept)</text>
+          <circle cx="152" cy="235" r="4.5" fill="#fbbf24"/>
+          <text x="161" y="238" fill="#94a3b8" font-size="9.8">Dense cluster</text>
+          <circle cx="244" cy="235" r="4.5" fill="#f43f5e"/>
+          <text x="253" y="238" fill="#94a3b8" font-size="9.8">Closest-pair victim</text>
+
+          <!-- Right side: Algorithmic Mechanics -->
+          <rect x="436" y="4" width="297" height="242" rx="12" fill="rgba(15,23,42,0.72)" stroke="rgba(148,163,184,0.2)"/>
+          <text x="452" y="27" fill="#fef3c7" font-size="12.5" font-weight="800">HOW IT STAYS FAST &amp; TINY</text>
+
+          <!-- Step 1 -->
+          <rect x="450" y="38" width="269" height="44" rx="8" fill="rgba(56,189,248,0.09)" stroke="rgba(56,189,248,0.25)"/>
+          <text x="462" y="55" fill="#7dd3fc" font-size="11.3" font-weight="800">1. Contiguous Flat Matrix + NN Cache</text>
+          <text x="462" y="72" fill="#cbd5e1" font-size="10.7">vecs[N×d] (~2 MB) + nearest[i] = (idx, sim)</text>
+
+          <!-- Step 2 -->
+          <rect x="450" y="90" width="269" height="44" rx="8" fill="rgba(251,191,36,0.09)" stroke="rgba(251,191,36,0.25)"/>
+          <text x="462" y="107" fill="#fde68a" font-size="11.3" font-weight="800">2. SIMD Insert in ~15 µs</text>
+          <text x="462" y="124" fill="#cbd5e1" font-size="10.7">Scan dot(v, u_i) for all active N; update NN</text>
+
+          <!-- Step 3 -->
+          <rect x="450" y="142" width="269" height="44" rx="8" fill="rgba(244,63,94,0.09)" stroke="rgba(244,63,94,0.28)"/>
+          <text x="462" y="159" fill="#fda4af" font-size="11.3" font-weight="800">3. Overflow → Evict Denser Neighbor</text>
+          <text x="462" y="176" fill="#cbd5e1" font-size="10.7">Argmax nearest_sim → swap-remove denser</text>
+
+          <!-- Step 4 -->
+          <rect x="450" y="194" width="269" height="44" rx="8" fill="rgba(52,211,153,0.09)" stroke="rgba(52,211,153,0.25)"/>
+          <text x="462" y="211" fill="#6ee7b7" font-size="11.3" font-weight="800">4. Lazy Targeted Refresh</text>
+          <text x="462" y="228" fill="#cbd5e1" font-size="10.7">Recompute NN only for ~1–2 invalidated rows</text>
+
+          <!-- Bottom stat strip -->
+          <rect x="2" y="256" width="731" height="36" rx="9" fill="rgba(251,191,36,0.08)" stroke="rgba(251,191,36,0.24)"/>
+          <text x="367" y="278" fill="#fde68a" font-size="11.5" font-weight="700" text-anchor="middle">
+            Result: Maximizes semantic hull coverage across arbitrary corpus size at O(C + P) constant RAM
+          </text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- BOTTOM RIGHT: SHARED C+P BUDGET WATERFALL -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot violet"></span> Shared C + P Budget &amp; Shortfall Waterfall</div>
+        <div class="card-tag mono">C=350K, P=150K → 500K</div>
+      </div>
+      <div class="viz-wrap">
+        <svg width="700" height="296" viewBox="0 0 700 296" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Phase 1: Streaming Accumulation -->
+          <text x="4" y="18" fill="#e2e8f0" font-size="12" font-weight="800">PHASE 1 — STREAMING ACCUMULATION (EACH POOL CAPS AT C + P = 500K)</text>
+
+          <!-- Scale ticks -->
+          <g font-size="10" fill="#64748b" font-family="monospace">
+            <text x="112" y="34">0K</text>
+            <text x="275" y="34">150K</text>
+            <text x="498" y="34">350K</text>
+            <text x="652" y="34">500K</text>
+          </g>
+          <line x1="286" y1="38" x2="286" y2="104" stroke="rgba(192,132,252,0.28)" stroke-dasharray="3 3"/>
+          <line x1="510" y1="38" x2="510" y2="104" stroke="rgba(56,189,248,0.28)" stroke-dasharray="3 3"/>
+          <line x1="678" y1="38" x2="678" y2="246" stroke="rgba(52,211,153,0.45)" stroke-dasharray="4 3"/>
+
+          <!-- Code Streaming Bar -->
+          <text x="4" y="61" fill="#7dd3fc" font-size="11.5" font-weight="700">Code Pool</text>
+          <rect x="116" y="44" width="562" height="24" rx="6" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.4"/>
+          <rect x="116" y="44" width="394" height="24" rx="6" fill="rgba(56,189,248,0.42)"/>
+          <text x="313" y="60" fill="#f0f9ff" font-size="11" font-weight="800" text-anchor="middle">Core C (350K)</text>
+          <text x="594" y="60" fill="#bae6fd" font-size="10.8" font-weight="700" text-anchor="middle">+150K reserve</text>
+
+          <!-- Convo Streaming Bar -->
+          <text x="4" y="93" fill="#e9d5ff" font-size="11.5" font-weight="700">Convo Pool</text>
+          <rect x="116" y="76" width="562" height="24" rx="6" fill="rgba(192,132,252,0.18)" stroke="#a855f7" stroke-width="1.4"/>
+          <rect x="116" y="76" width="170" height="24" rx="6" fill="rgba(192,132,252,0.45)"/>
+          <text x="201" y="92" fill="#faf5ff" font-size="11" font-weight="800" text-anchor="middle">Core P (150K)</text>
+          <text x="480" y="92" fill="#e9d5ff" font-size="10.8" font-weight="700" text-anchor="middle">+350K reserve (never discarded early)</text>
+
+          <!-- Divider -->
+          <line x1="4" y1="114" x2="692" y2="114" stroke="rgba(148,163,184,0.2)"/>
+
+          <!-- Phase 2: Finalization Scenarios -->
+          <text x="4" y="134" fill="#e2e8f0" font-size="12" font-weight="800">PHASE 2 — FINAL TRIM (EXACT SAME CLOSEST-PAIR EVICTION)</text>
+
+          <!-- Scenario A -->
+          <text x="4" y="156" fill="#6ee7b7" font-size="11.3" font-weight="800">Scenario A: Both Abundant (Code ≥ 350K, Convo ≥ 150K)</text>
+          <rect x="116" y="164" width="394" height="26" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.3"/>
+          <text x="313" y="181" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">code.jsonl — 350K</text>
+          <rect x="514" y="164" width="164" height="26" rx="6" fill="#7c3aed" stroke="#c084fc" stroke-width="1.3"/>
+          <text x="596" y="181" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">convo — 150K</text>
+          <text x="4" y="181" fill="#94a3b8" font-size="10.8" font-weight="700">Total = 500K</text>
+
+          <!-- Scenario B -->
+          <text x="4" y="212" fill="#fde68a" font-size="11.3" font-weight="800">Scenario B: Convo Shortfall (Only 90K Convo Found → Code Absorbs +60K!)</text>
+          <rect x="116" y="220" width="461" height="26" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.3"/>
+          <rect x="510" y="220" width="67" height="26" rx="0 6 6 0" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="1.2"/>
+          <text x="313" y="237" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">code.jsonl — 350K + 60K = 410K</text>
+          <text x="543" y="237" fill="#082f49" font-size="10.5" font-weight="800" text-anchor="middle">+60K</text>
+          <rect x="581" y="220" width="97" height="26" rx="6" fill="#7c3aed" stroke="#c084fc" stroke-width="1.3"/>
+          <text x="629" y="237" fill="#ffffff" font-size="11.2" font-weight="800" text-anchor="middle">90K</text>
+          <text x="4" y="237" fill="#fde68a" font-size="10.8" font-weight="700">Still 500K!</text>
+
+          <!-- Formula Box -->
+          <rect x="2" y="256" width="694" height="36" rx="9" fill="rgba(16,185,129,0.09)" stroke="rgba(52,211,153,0.28)"/>
+          <text x="349" y="278" fill="#a7f3d0" font-size="11.3" font-weight="700" text-anchor="middle" font-family="monospace">
+            code_keep = min(code, C + max(0, P - convo))  |  convo_keep = min(convo, P + max(0, C - code))
+          </text>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-items">
+      <div class="footer-item"><strong>Privacy:</strong> Public Rust repo + tiny synthetic micro-tests only; real calibration JSONLs stay strictly local &amp; gitignored</div>
+      <div class="footer-item"><strong>Tokenizers:</strong> Fast <span class="mono">chars / 4</span> default or parallel Rust HF <span class="mono">tokenizers</span></div>
+    </div>
+    <div class="mono" style="color:#7dd3fc; font-weight:700;">github.com/tpurtell/squishy-brain</div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,34 @@
+[package]
+name = "squishy-brain"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Constant-memory streaming diversity sampler that distills local codebases and AI coding sessions into fixed-token LLM calibration datasets."
+license = "Apache-2.0"
+keywords = ["llm", "quantization", "calibration", "embeddings", "diversity"]
+categories = ["command-line-utilities", "science", "text-processing"]
+
+[dependencies]
+aho-corasick = "1.1"
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+dirs = "6.0"
+hf-hub = { version = "0.4", default-features = false, features = ["ureq"] }
+ignore = "0.4"
+memchr = "2.7"
+model2vec-rs = { version = "0.6", default-features = false, features = ["fancy-regex", "hf-hub"] }
+rayon = "1.10"
+rusqlite = { version = "0.38", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokenizers = { version = "0.21", default-features = false, features = ["fancy-regex", "esaxx_fast", "progressbar"] }
+walkdir = "2.5"
+
+[dev-dependencies]
+tempfile = "3.15"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
